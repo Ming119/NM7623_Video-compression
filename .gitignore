@@ -1,0 +1,8 @@
+# IDE
+.vscode
+
+# Compiled Object files
+/obj
+
+# Compiled Runable files
+main
