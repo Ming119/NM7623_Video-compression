@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
 
 	try {
 		JPEG jpeg;
-		if (jpeg.loadImage(parser.get("-i"))) {
+		if (jpeg.loadImage(parser.get("--input"))) {
 			cout << "Valid JPEG file detected!\n";
 			jpeg.parse();
 			

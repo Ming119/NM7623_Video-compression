@@ -98,3 +98,39 @@ const vector<int>& JPEG::getHuffmanTable(int index) const
 {
   return huffmanTables[index];
 }
+
+const vector<int>& JPEG::getScanData() const
+{
+	return scanData;
+}
+
+bool JPEG::findNextMarker()
+{
+	while (currentPos < data.size()) {
+		if (data[currentPos] == 0xFF) return true;
+		currentPos++;
+	}
+	return false;
+}
+
+uint16_t JPEG::readSegmentLength()
+{
+	return (data[currentPos + 2] << 8) | data[currentPos + 3];
+}
+
+bool JPEG::isMarker(unsigned char marker)
+{
+	return data[currentPos + 1] == marker;
+}
+
+void JPEG::parseSegment(vector<int>& target)
+{
+	uint16_t length = readSegmentLength();
+	target.clear();
+	target.reserve(length - 2);
+
+	for (size_t i = 0; i < length - 2; i++)
+		target.push_back(data[currentPos + 4 + i]);
+	
+	currentPos += length;
+}
