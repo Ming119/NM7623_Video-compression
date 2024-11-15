@@ -1,7 +1,5 @@
 CXX := g++
-CPPFLAGS := -std=c++11 -g
-# OPENCV :=  $(shell pkg-config opencv4 --cflags --libs)
-# LIBS := $(OPENCV)
+CPPFLAGS := -std=c++11 -g -O
 
 SRCDIR := ./src
 OBJDIR := ./obj
