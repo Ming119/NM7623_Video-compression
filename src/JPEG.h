@@ -1,6 +1,7 @@
 # pragma once
 
-#include "type.h"
+#include "types.h"
+#include "Frame.h"
 #include "Component.h"
 #include "HuffmanTable.h"
 
@@ -10,19 +11,6 @@
 
 using namespace std;
 
-namespace JPEGMarkers {
-	constexpr uint8 SOI  = 0xD8;
-	constexpr uint8 EOI  = 0xD9;
-	constexpr uint8 DHT  = 0xC4;
-	constexpr uint8 SOS  = 0xDA;
-	constexpr uint8 DQT  = 0xDB;
-	constexpr uint8 APP0 = 0xE0;
-	constexpr uint8 SOF0 = 0xC0;
-	constexpr uint8 SOF1 = 0xC1;
-	constexpr uint8 SOF2 = 0xC2;
-	constexpr uint8 SOF3 = 0xC3;
-}
-
 class JPEG 
 {
 public:
@@ -30,9 +18,6 @@ public:
   ~JPEG() = default;
 
 	void decode();
-
-	int getWidth() const;
-	int getHeight() const;
 
   const vector<uint8>& getLuminanceQuantizationTable() const;
 	const vector<uint8>& getChrominanceQuantizationTable() const;
@@ -43,17 +28,16 @@ private:
 	vector<uint8> jpegData;
 	uint32 seeker = 0;
 
-	uint8 precision;
-	uint16 height;
-	uint16 width;
-	vector<Component> components;
+	vector<Frame> frames;
+
+	uint8 spectralStart;
+	uint8 spectralEnd;
+	uint8 successiveApproximation;
 
 	vector<uint8> luminanceQuantizationTable = vector<uint8>(64);
 	vector<uint8> chrominanceQuantizationTable = vector<uint8>(64);
 	unordered_map<uint8, HuffmanTable> huffmanTables;
-
-	// vector<int> frameData;
-	// vector<int> scanData;
+	unordered_map<uint8, uint8> componentIdToTableId;
 
 	uint8 getSegmentMarker();
 	uint16 getSegmentLength();
@@ -62,9 +46,6 @@ private:
 	void handleDQT();
 	void handleSOF0();
 	void handleDHT();
-
-	// bool isValidJPEG();
-	// bool isMarker(uint8 marker);
-	// void parseSegment(vector<int>& target);
-	// uint16 readSegmentLength();
+	void handleSOS();
+	void readMCUs();
 };

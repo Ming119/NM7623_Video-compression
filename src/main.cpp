@@ -5,7 +5,6 @@
 
 #include "ArgParser.h"
 #include "JPEG.h"
-// #include "converter.h"
 
 using namespace std;
 

@@ -16,8 +16,6 @@ JPEG::JPEG(const string& filename)
 	this->decode();
 }
 
-int JPEG::getWidth() const { return width; }
-int JPEG::getHeight() const { return height; }
 const vector<uint8>& JPEG::getLuminanceQuantizationTable() const { return luminanceQuantizationTable; }
 const vector<uint8>& JPEG::getChrominanceQuantizationTable() const { return chrominanceQuantizationTable; }
 // const vector<int>& JPEG::getHuffmanTable(int index) const { return huffmanTables[index]; }
@@ -28,51 +26,48 @@ void JPEG::decode()
 		// printf("Seeker: %02x\n", seeker);
 
 		switch (marker) {
-			// 0xFFD8 Start of image, Do nothing
-			case JPEGMarkers::SOI: break;
-			// 0xFFD9 End of image, return
-			case JPEGMarkers::EOI: return;
+			// [0xFFD8 SOI] Start of image: Do nothing
+			case JPEGMarker::SOI: break;
+			// [0xFFD9 EOI] End of image: return
+			case JPEGMarker::EOI: return;
 
-			// 0xFFE0 Application
-			// TODO: Handle APP0
-			case JPEGMarkers::APP0:
+			// [0xFFE0 APP0] Application 0: TODO: Handle APP0
+			case JPEGMarker::APP0:
 				seeker += getSegmentLength();
 				break;
 
-			// 0xFFDB Define Quantization Table
-			case JPEGMarkers::DQT:
+			// [0xFFDB DQT] Define Quantization Table
+			case JPEGMarker::DQT:
 				handleDQT();
 				break;
 
-			// 0xFFC0 Define Huffman Table
-			case JPEGMarkers::SOF0:
+			// [0xFFC0 SOF0] Baseline DCT
+			case JPEGMarker::SOF0:
 				handleSOF0();
 				break;
 
-			// 0xFFC1 SOF1 Extended sequential DCT, Huffman coding
-			// TODO: Handle SOF1
-			case JPEGMarkers::SOF1: break;
+			// [0xFFC1 SOF1] Extended sequential DCT: TODO: Handle SOF1
+			case JPEGMarker::SOF1: break;
 
-			// 0xFFC2 SOF2 Progressive DCT, Huffman coding
-			// TODO: Handle SOF2
-			case JPEGMarkers::SOF2: break;
+			// [0xFFC2 SOF2] Progressive DCT: TODO: Handle SOF2
+			case JPEGMarker::SOF2: break;
 
-			// 0xFFC3 SOF3 Lossless sequential, Huffman coding
-			// TODO: Handle SOF3
-			case JPEGMarkers::SOF3: break;
+			// [0xFFC3 SOF3] Lossless sequential: TODO: Handle SOF3
+			case JPEGMarker::SOF3: break;
 
-			// 0xFFC4 Define Huffman Table
-			case JPEGMarkers::DHT:
+			// [0xFFC4 DHT] Define Huffman Table
+			case JPEGMarker::DHT:
 				handleDHT();
 				break;
 
-			case JPEGMarkers::SOS:
-				printf("SOS\n");
+			// [0xFFDA SOS] Start of Scan
+			case JPEGMarker::SOS:
+				handleSOS();
 				break;
 
 			default:
-				// uint16_t length = readSegmentLength();
-				// seeker += 2 + length;
+				printf("Unknown marker: %02x\n", marker);
+				seeker += getSegmentLength();
 				break;
 		}
 	}
@@ -121,13 +116,19 @@ void JPEG::handleSOF0()
 	uint16 height = (jpegData[seeker + 4] << 8) | jpegData[seeker + 5];
 	uint16 width = (jpegData[seeker + 6] << 8) | jpegData[seeker + 7];
 	uint8 numComponents = jpegData[seeker + 8];
-	for (uint8 i = 0; i < numComponents; i++) {
-		uint8 id = jpegData[seeker + 9 + i * 3];
-		uint8 factor = jpegData[seeker + 9 + i * 3 + 1];
-		uint8 quantizationTable = jpegData[seeker + 9 + i * 3 + 2];
-		components.push_back(Component(id, factor, quantizationTable));
+	
+	Frame frame(precision, height, width, numComponents);
+	for (uint8 i = 0, _seeker = seeker + 9;
+			 i < numComponents;
+			 i++, _seeker += 3)
+	{
+		uint8 id = jpegData[_seeker];
+		uint8 factor = jpegData[_seeker + 1];
+		uint8 quantizationTable = jpegData[_seeker + 2];
+		frame.addComponent(Component(id, factor, quantizationTable));
 	}
 
+	frames.push_back(frame);
 	seeker += length;
 }
 
@@ -135,24 +136,38 @@ void JPEG::handleDHT()
 {
 
 	uint16 length = getSegmentLength();
-	uint8 destination = jpegData[seeker + 3];
+	uint8 id = jpegData[seeker + 3];
 	vector<uint8> lengths(jpegData.begin() + seeker + 4, jpegData.begin() + seeker + 20);	
-	// vector<uint8> values(jpegData.begin() + seeker + 20, jpegData.begin() + seeker + lengths.size());
+	vector<uint8> values(jpegData.begin() + seeker + 20, jpegData.begin() + seeker + length + 1);
 
-	// huffmanTables.emplace(destination, HuffmanTable(destination, lengths, values));
-
-	printf("Seeker: %02x\n", seeker);
-	printf("DHT length: %04x, destination: %02x\n", length, destination);
-	printf("Lengths: ");
-	for (uint8 i = 0; i < lengths.size(); i++) {
-		printf("%02x ", lengths[i]);
-	}
-	printf("\n");
-	// printf("Values: ");
-	// for (uint8 i = 0; i < values.size(); i++) {
-	// 	printf("%02x ", values[i]);
-	// }
-	// printf("\n");
+	huffmanTables.emplace(id, HuffmanTable(id, lengths, values));
 
 	seeker += length;
+}
+
+void JPEG::handleSOS()
+{
+	uint16 length = getSegmentLength();
+	uint8 numComponents = jpegData[seeker + 3];
+
+	for (uint8 i = 0, _seeker = seeker + 4;
+			 i < numComponents;
+			 i++, _seeker += 2)
+	{
+		uint8 id = jpegData[_seeker];
+		uint8 tableId = jpegData[_seeker + 1];
+		componentIdToTableId[id] = tableId;
+	}
+
+	spectralStart = jpegData[seeker + 4 + numComponents * 2];
+	spectralEnd = jpegData[seeker + 5 + numComponents * 2];
+	successiveApproximation = jpegData[seeker + 6 + numComponents * 2];
+
+	seeker += length;
+	this->readMCUs();
+}
+
+void JPEG::readMCUs()
+{
+	
 }

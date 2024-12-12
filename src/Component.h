@@ -1,6 +1,6 @@
 #pragma once
 
-#include "type.h"
+#include "types.h"
 
 class Component
 {
@@ -9,7 +9,8 @@ public:
 	~Component() = default;
 
 	uint8 getId() const;
-	uint8 getFactor() const;
+	uint8 getHorizontalSamplingFactor() const;
+	uint8 getVerticalSamplingFactor() const;
 	uint8 getQuantizationTable() const;
 
 private:
