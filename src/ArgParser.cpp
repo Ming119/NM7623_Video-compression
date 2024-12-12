@@ -89,7 +89,7 @@ void ArgParser::help() const {
 	printf("%s\n", this->programName.c_str());
 	printf("Usage: %s [options]\n", this->argv[0]);
 	printf("Options:\n");
-
+	
 	for (const Arg& arg : this->args) {
 		printf("  %s, %s\t%s\n", arg.shortName.c_str(), arg.longName.c_str(), arg.description.c_str());
 	}
