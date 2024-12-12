@@ -11,13 +11,16 @@ TARGET := $(BINDIR)/main
 
 all: clean $(TARGET)
 
+debug: CPPFLAGS += -DDEBUG
+debug: all
+
 $(TARGET): $(OBJECT)
 	@mkdir -p $(BINDIR)
-	$(CXX) $(CPPFLAGS) $^ -o $@ $(LIBS)
+	$(CXX) $(CPPFLAGS) $^ -o $@ $(LIBS) $(DEBUG)
 
 $(OBJDIR)/%.o: $(SRCDIR)/%.cpp
 	@mkdir -p $(OBJDIR)
-	$(CXX) $(CPPFLAGS) -c $< -o $@ $(LIBS)
+	$(CXX) $(CPPFLAGS) -c $< -o $@ $(LIBS) $(DEBUG)
 
 clean:
 #    @mkdir -p ./output
