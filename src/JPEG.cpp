@@ -20,7 +20,17 @@ int JPEG::getWidth() const { return width; }
 int JPEG::getHeight() const { return height; }
 const vector<uint8>& JPEG::getLuminanceQuantizationTable() const { return luminanceQuantizationTable; }
 const vector<uint8>& JPEG::getChrominanceQuantizationTable() const { return chrominanceQuantizationTable; }
-// const vector<int>& JPEG::getHuffmanTable(int index) const { return huffmanTables[index]; }
+
+const unordered_map<uint8, HuffmanTable>& JPEG::getHuffmanTables() const { return huffmanTables; }
+const HuffmanTable& JPEG::getHuffmanTable(uint8 id) const { return huffmanTables.find(id)->second; }
+const unordered_map<uint8, Component>& JPEG::getComponents() const {
+	return components;
+}
+const Component& JPEG::getComponent(uint8 id) const {
+	return components.find(id)->second;
+}
+
+
 
 void JPEG::decode()
 {
@@ -125,7 +135,9 @@ void JPEG::handleSOF0()
 		uint8 id = jpegData[seeker + 9 + i * 3];
 		uint8 factor = jpegData[seeker + 9 + i * 3 + 1];
 		uint8 quantizationTable = jpegData[seeker + 9 + i * 3 + 2];
-		components.push_back(Component(id, factor, quantizationTable));
+		//components.push_back(Component(id, factor, quantizationTable));
+
+		components.emplace(id, Component(id, factor, quantizationTable));
 	}
 
 	seeker += length;
