@@ -3,7 +3,7 @@
 #include "types.h"
 #include "Component.h"
 
-#include <vector>
+#include <unordered_map>
 
 using namespace std;
 
@@ -17,7 +17,7 @@ public:
 	uint16 getHeight() const;
 	uint16 getWidth() const;
 	uint8 getNumComponents() const;
-	const vector<Component>& getComponents() const;
+	const unordered_map<uint8, Component>& getComponents() const;
 	const Component& getComponent(uint8 id) const;
 
 	uint8 getMaxHorizontalSamplingFactor() const;
@@ -30,5 +30,5 @@ private:
 	uint16 height;
 	uint16 width;
 	uint8 numComponents;
-	vector<Component> components;
+	unordered_map<uint8, Component> components;
 };

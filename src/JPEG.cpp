@@ -18,7 +18,12 @@ JPEG::JPEG(const string& filename)
 
 const vector<uint8>& JPEG::getLuminanceQuantizationTable() const { return luminanceQuantizationTable; }
 const vector<uint8>& JPEG::getChrominanceQuantizationTable() const { return chrominanceQuantizationTable; }
-// const vector<int>& JPEG::getHuffmanTable(int index) const { return huffmanTables[index]; }
+
+const unordered_map<uint8, HuffmanTable>& JPEG::getHuffmanTables() const { return huffmanTables; }
+const HuffmanTable& JPEG::getHuffmanTable(uint8 id) const { return huffmanTables.find(id)->second; }
+
+
+
 
 void JPEG::decode()
 {

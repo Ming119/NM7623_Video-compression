@@ -23,6 +23,8 @@ public:
 	const vector<uint8>& getChrominanceQuantizationTable() const;
 	const unordered_map<uint8, HuffmanTable>& getHuffmanTables() const;
 	const HuffmanTable& getHuffmanTable(uint8 destinationId) const;
+	const unordered_map<uint8, Component>& getComponents() const;
+	const Component& getComponent(uint8 id) const;
 
 private:
 	vector<uint8> jpegData;
@@ -36,6 +38,8 @@ private:
 
 	vector<uint8> luminanceQuantizationTable = vector<uint8>(64);
 	vector<uint8> chrominanceQuantizationTable = vector<uint8>(64);
+
+
 	unordered_map<uint8, HuffmanTable> huffmanTables;
 	unordered_map<uint8, uint8> componentIdToTableId;
 
