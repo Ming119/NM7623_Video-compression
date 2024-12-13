@@ -30,6 +30,14 @@ uint8 Frame::getMaxVerticalSamplingFactor() const {
 	return max;
 }
 
-void Frame::addComponent(Component component) {
+void Frame::addComponent(const Component&	 component) {
 	components.emplace(component.getId(), component);
+}
+
+void Frame::addHuffmanTable(const HuffmanTable& huffmanTable) {
+	huffmanTables.emplace(huffmanTable.getId(), huffmanTable);
+}
+
+void Frame::addScan(const Scan& scan) {
+	scans.push_back(scan);
 }

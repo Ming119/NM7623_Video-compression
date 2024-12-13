@@ -18,9 +18,6 @@ JPEG::JPEG(const string& filename)
 const vector<uint8>& JPEG::getLuminanceQuantizationTable() const { return luminanceQuantizationTable; }
 const vector<uint8>& JPEG::getChrominanceQuantizationTable() const { return chrominanceQuantizationTable; }
 
-const unordered_map<uint8, HuffmanTable>& JPEG::getHuffmanTables() const { return huffmanTables; }
-const HuffmanTable& JPEG::getHuffmanTable(uint8 id) const { return huffmanTables.find(id)->second; }
-
 void JPEG::decode()
 {
 	while (uint8 marker = getSegmentMarker()) {
@@ -139,8 +136,8 @@ void JPEG::handleDQT()
 	uint8 destination = jpegData[seeker + 3];
 
 	#ifdef DEBUG
-		printf("Length: 0x%04x\n", length);
-		printf("Destination: 0x%02x\n", destination);
+		printf("- Length: 0x%04x\n", length);
+		printf("- Destination: 0x%02x\n", destination);
 	#endif
 
 	if (destination == 0)
@@ -160,14 +157,14 @@ void JPEG::handleSOF0()
 	uint8 numComponents = jpegData[seeker + 8];
 
 	#ifdef DEBUG
-		printf("Length: 0x%04x\n", length);
-		printf("Precision: 0x%02x\n", precision);
-		printf("Height: 0x%04x\n", height);
-		printf("Width: 0x%04x\n", width);
-		printf("Num Components: 0x%02x\n", numComponents);
+		printf("- Length: 0x%04x\n", length);
+		printf("- Precision: 0x%02x\n", precision);
+		printf("- Height: 0x%04x\n", height);
+		printf("- Width: 0x%04x\n", width);
+		printf("- Num Components: 0x%02x\n", numComponents);
 	#endif
 
-	Frame frame(precision, height, width, numComponents);
+	frame = new Frame(precision, height, width, numComponents);
 	uint32 _seeker = seeker + 9;
 	for (uint8 i = 0; i < numComponents; i++, _seeker += 3)
 	{
@@ -176,15 +173,14 @@ void JPEG::handleSOF0()
 		uint8 quantizationTable = jpegData[_seeker + 2];
 
 		#ifdef DEBUG
-			printf("Id: 0x%02x\n", id);
-			printf("Factor: 0x%02x\n", factor);
-			printf("Quantization Table: 0x%02x\n", quantizationTable);
+			printf("-- Id: 0x%02x\n", id);
+			printf("-- Factor: 0x%02x\n", factor);
+			printf("-- Quantization Table: 0x%02x\n", quantizationTable);
 		#endif
 
-		frame.addComponent(Component(id, factor, quantizationTable));
+		frame->addComponent(Component(id, factor, quantizationTable));
 	}
 
-	frames.push_back(frame);
 	seeker += length;
 }
 
@@ -197,13 +193,13 @@ void JPEG::handleDHT()
 	vector<uint8> values(jpegData.begin() + seeker + 20, jpegData.begin() + seeker + length + 1);
 
 	#ifdef DEBUG
-		printf("Length: 0x%04x\n", length);
-		printf("Id: 0x%02x\n", id);
-		printf("Lengths size: %ld\n", lengths.size());
-		printf("Values size: %ld\n", values.size());
+		printf("- Length: 0x%04x\n", length);
+		printf("- Id: 0x%02x\n", id);
+		printf("- Lengths size: %ld\n", lengths.size());
+		printf("- Values size: %ld\n", values.size());
 	#endif
 
-	huffmanTables.emplace(id, HuffmanTable(id, lengths, values));
+	frame->addHuffmanTable(HuffmanTable(id, lengths, values));
 
 	seeker += length;
 }
@@ -214,10 +210,11 @@ void JPEG::handleSOS()
 	uint8 numComponents = jpegData[seeker + 3];
 
 	#ifdef DEBUG
-		printf("Length: 0x%04x\n", length);
-		printf("Num Components: 0x%02x\n", numComponents);
+		printf("- Length: 0x%04x\n", length);
+		printf("- Num Components: 0x%02x\n", numComponents);
 	#endif
 
+	unordered_map<uint8, uint8> componentIdToTableId;
 	uint32 _seeker = seeker + 4;
 	for (uint8 i = 0; i < numComponents; i++, _seeker += 2)
 	{
@@ -225,21 +222,22 @@ void JPEG::handleSOS()
 		uint8 tableId = jpegData[_seeker + 1];
 
 		#ifdef DEBUG
-			printf("Id: 0x%02x\n", id);
-			printf("Table Id: 0x%02x\n", tableId);
+			printf("-- Id: 0x%02x\n", id);
+			printf("-- Table Id: 0x%02x\n", tableId);
 		#endif
 
 		componentIdToTableId[id] = tableId;
 	}
 
-	spectralStart = jpegData[seeker + 4 + numComponents * 2];
-	spectralEnd = jpegData[seeker + 5 + numComponents * 2];
-	successiveApproximation = jpegData[seeker + 6 + numComponents * 2];
+	uint8 spectralStart = jpegData[_seeker];
+	uint8 spectralEnd = jpegData[_seeker + 1];
+	uint8 successiveApproximation = jpegData[_seeker + 2];
+	frame->addScan(Scan(numComponents, componentIdToTableId, spectralStart, spectralEnd, successiveApproximation));
 
 	#ifdef DEBUG
-		printf("Spectral Start: 0x%02x\n", spectralStart);
-		printf("Spectral End: 0x%02x\n", spectralEnd);
-		printf("Successive Approximation: 0x%02x\n", successiveApproximation);
+		printf("- Spectral Start: 0x%02x\n", spectralStart);
+		printf("- Spectral End: 0x%02x\n", spectralEnd);
+		printf("- Successive Approximation: 0x%02x\n", successiveApproximation);
 	#endif
 
 	seeker += length;
