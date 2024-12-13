@@ -12,7 +12,6 @@ JPEG::JPEG(const string& filename)
   jpegData.assign(istreambuf_iterator<char>(image), istreambuf_iterator<char>());
   image.close();
 
-  // return this->isValidJPEG();
 	this->decode();
 }
 
@@ -25,8 +24,6 @@ const HuffmanTable& JPEG::getHuffmanTable(uint8 id) const { return huffmanTables
 void JPEG::decode()
 {
 	while (uint8 marker = getSegmentMarker()) {
-		// printf("Seeker: %02x\n", seeker);
-
 		switch (marker) {
 			// [0xFFD8 SOI] Start of image: Do nothing
 			case JPEGMarker::SOI:
@@ -171,9 +168,8 @@ void JPEG::handleSOF0()
 	#endif
 
 	Frame frame(precision, height, width, numComponents);
-	for (uint8 i = 0, _seeker = seeker + 9;
-			 i < numComponents;
-			 i++, _seeker += 3)
+	uint32 _seeker = seeker + 9;
+	for (uint8 i = 0; i < numComponents; i++, _seeker += 3)
 	{
 		uint8 id = jpegData[_seeker];
 		uint8 factor = jpegData[_seeker + 1];
@@ -222,9 +218,8 @@ void JPEG::handleSOS()
 		printf("Num Components: 0x%02x\n", numComponents);
 	#endif
 
-	for (uint8 i = 0, _seeker = seeker + 4;
-			 i < numComponents;
-			 i++, _seeker += 2)
+	uint32 _seeker = seeker + 4;
+	for (uint8 i = 0; i < numComponents; i++, _seeker += 2)
 	{
 		uint8 id = jpegData[_seeker];
 		uint8 tableId = jpegData[_seeker + 1];
