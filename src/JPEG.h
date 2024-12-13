@@ -24,6 +24,15 @@ public:
 	const vector<uint8>& getChrominanceQuantizationTable() const;
 
 private:
+	//
+	bool getBit();
+    int readBits(int n);
+    uint8 decodeHuffman(const HuffmanTable& table);
+    void readBlock(vector<vector<int>>& block, int& prevDC, 
+                  const HuffmanTable& dcTable, const HuffmanTable& acTable);
+	//
+
+	
 	vector<uint8> jpegData;
 	uint32 seeker = 0;
 

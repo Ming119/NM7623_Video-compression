@@ -16,6 +16,15 @@ uint8 Frame::getNumComponents() const { return numComponents; }
 const unordered_map<uint8, Component>& Frame::getComponents() const { return components; }
 const Component& Frame::getComponent(uint8 id) const { return components.at(id); }
 
+
+
+//getScan 
+const vector<Scan>& Frame::getScans() const { 
+    return scans;
+}
+
+
+
 uint8 Frame::getMaxHorizontalSamplingFactor() const {
 	uint8 max = 0;
 	for (const auto& component : components)
@@ -41,3 +50,4 @@ void Frame::addHuffmanTable(const HuffmanTable& huffmanTable) {
 void Frame::addScan(const Scan& scan) {
 	scans.push_back(scan);
 }
+

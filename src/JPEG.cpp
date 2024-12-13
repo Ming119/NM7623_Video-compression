@@ -244,7 +244,120 @@ void JPEG::handleSOS()
 	this->readMCUs();
 }
 
-void JPEG::readMCUs()
-{
-	
+
+//above is claude 
+
+bool JPEG::getBit() {
+    static uint8 buf = 0;
+    static uint8 count = 0;
+    
+    if (count == 0) {
+        buf = jpegData[seeker++];
+        if (buf == 0xFF) {
+            uint8 next = jpegData[seeker++];
+            if (next != 0x00) {
+                throw runtime_error("Invalid byte stuffing");
+            }
+        }
+        count = 8;
+    }
+    return (buf >> --count) & 1;
+}
+
+int JPEG::readBits(int n) {
+    int val = 0;
+    for (int i = 0; i < n; i++) {
+        val = (val << 1) | getBit();
+    }
+    return val;
+}
+
+uint8 JPEG::decodeHuffman(const HuffmanTable& table) {
+    uint16 code = 0;
+    uint8 codeLength = 0;
+    
+    for (int i = 1; i <= 16; i++) {
+        code = (code << 1) | getBit();
+        codeLength++;
+        
+        uint8 len = table.getCodeLength(code);
+        if (len == codeLength) {
+            return table.getCodeValue(code);
+        }
+    }
+    throw runtime_error("Invalid Huffman code");
+}
+
+void JPEG::readBlock(vector<vector<int>>& block, int& prevDC,
+                    const HuffmanTable& dcTable, const HuffmanTable& acTable) {
+    // DC coefficient
+    uint8 dcSize = decodeHuffman(dcTable);
+    int dc = 0;
+    if (dcSize > 0) {
+        dc = readBits(dcSize);
+        if (!(dc & (1 << (dcSize - 1)))) {
+            dc = dc - (1 << dcSize) + 1;
+        }
+    }
+    prevDC += dc;
+    block[0][0] = prevDC;
+
+    // AC coefficients
+    int k = 1;
+    while (k < 64) {
+        uint8 rs = decodeHuffman(acTable);
+        
+        if (rs == 0x00) break;  // EOB
+        if (rs == 0xF0) {       // ZRL
+            k += 16;
+            continue;
+        }
+
+        uint8 rrrr = rs >> 4;
+        uint8 ssss = rs & 0x0F;
+
+        k += rrrr;
+        if (k >= 64) {
+            throw runtime_error("Invalid AC coefficient index");
+        }
+
+        int ac = readBits(ssss);
+        if (!(ac & (1 << (ssss - 1)))) {
+            ac = ac - (1 << ssss) + 1;
+        }
+        
+        block[k/8][k%8] = ac;
+        k++;
+    }
+}
+
+void JPEG::readMCUs() {
+    int mcuRows = (frame->getHeight() + 7) / 8;
+    int mcuCols = (frame->getWidth() + 7) / 8;
+    
+    const Scan& scan = frame->getScans().back();
+    vector<int> prevDC(frame->getNumComponents(), 0);
+    
+    for (int row = 0; row < mcuRows; row++) {
+        for (int col = 0; col < mcuCols; col++) {
+            for (uint8 c = 0; c < scan.getNumComponents(); c++) {
+                const Component& comp = frame->getComponent(c);
+                uint8 tableId = scan.getTableId(comp.getId());
+                
+                const HuffmanTable& dcTable = frame->getHuffmanTable(tableId & 0x0F);
+                const HuffmanTable& acTable = frame->getHuffmanTable((tableId >> 4) | 0x10);
+                
+                int vFactor = comp.getVerticalSamplingFactor();
+                int hFactor = comp.getHorizontalSamplingFactor();
+                
+                for (int v = 0; v < vFactor; v++) {
+                    for (int h = 0; h < hFactor; h++) {
+                        vector<vector<int>> block(8, vector<int>(8, 0));
+                        readBlock(block, prevDC[c], dcTable, acTable);
+                        // TODO: Store block data
+                    }
+                }
+            }
+        }
+    }
 }

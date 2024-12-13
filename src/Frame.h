@@ -23,6 +23,9 @@ public:
 	const unordered_map<uint8, HuffmanTable>& getHuffmanTables() const;
 	const Component& getComponent(uint8 id) const;
 	const HuffmanTable& getHuffmanTable(uint8 id) const;
+	
+	//scan
+	const vector<Scan>& getScans() const;
 
 	uint8 getMaxHorizontalSamplingFactor() const;
 	uint8 getMaxVerticalSamplingFactor() const;
