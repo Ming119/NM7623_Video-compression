@@ -11,10 +11,10 @@ public:
 	uint8 getId() const;
 	uint8 getHorizontalSamplingFactor() const;
 	uint8 getVerticalSamplingFactor() const;
-	uint8 getQuantizationTable() const;
+	uint8 getQuantizationTableId() const;
 
 private:
 	uint8 id;
 	uint8 factor;
-	uint8 quantizationTable;
+	uint8 quantizationTableId;
 };

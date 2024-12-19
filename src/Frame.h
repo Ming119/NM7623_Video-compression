@@ -13,7 +13,7 @@ class Frame
 {
 public:
 	Frame(uint8 precision, uint16 height, uint16 width, uint8 numComponents);
-	~Frame() = default;
+	~Frame();
 	
 	uint8 getPrecision() const;
 	uint16 getHeight() const;
@@ -21,26 +21,25 @@ public:
 	uint8 getNumComponents() const;
 	const unordered_map<uint8, Component>& getComponents() const;
 	const unordered_map<uint8, HuffmanTable>& getHuffmanTables() const;
-	const Component& getComponent(uint8 id) const;
-	const HuffmanTable& getHuffmanTable(uint8 id) const;
-	
-	//scan
-	const vector<Scan>& getScans() const;
+	const Component& getComponent(const uint8 id) const;
+	const HuffmanTable& getHuffmanTable(const uint8 id) const;
+	const Scan& getScan() const;
 
 	uint8 getMaxHorizontalSamplingFactor() const;
 	uint8 getMaxVerticalSamplingFactor() const;
 
-
 	void addComponent(const Component& component);
 	void addHuffmanTable(const HuffmanTable& huffmanTable);
-	void addScan(const Scan& scan);
+
+	void setScan(Scan* scan);
 
 private:
-	uint8 precision;
-	uint16 height;
-	uint16 width;
-	uint8 numComponents;
+	const uint8 precision;
+	const uint16 height;
+	const uint16 width;
+	const uint8 numComponents;
+
 	unordered_map<uint8, Component> components;
 	unordered_map<uint8, HuffmanTable> huffmanTables;
-	vector<Scan> scans;
+	Scan* scan = nullptr;
 };

@@ -19,10 +19,7 @@ public:
   ~JPEG() = default;
 
 	void decode();
-
-  const vector<uint8>& getLuminanceQuantizationTable() const;
-	const vector<uint8>& getChrominanceQuantizationTable() const;
-
+	
 private:
 	//
 	bool getBit();
@@ -36,18 +33,19 @@ private:
 	vector<uint8> jpegData;
 	uint32 seeker = 0;
 
-	vector<uint8> luminanceQuantizationTable = vector<uint8>(64);
-	vector<uint8> chrominanceQuantizationTable = vector<uint8>(64);
+	unordered_map<uint8, vector<uint8>> quantizationTables;
 
 	Frame* frame;
 
 	uint8 getSegmentMarker();
 	uint16 getSegmentLength();
 	bool seekToNextMarker();
-
+	
 	void handleDQT();
 	void handleSOF0();
 	void handleDHT();
 	void handleSOS();
 	void readMCUs();
+
+	void removeStuffBytes();
 };

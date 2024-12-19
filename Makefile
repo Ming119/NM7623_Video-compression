@@ -1,5 +1,5 @@
 CXX := g++
-CPPFLAGS := -std=c++11 -g -O
+CPPFLAGS := -std=c++17 -g -O
 
 SRCDIR := ./src
 OBJDIR := ./obj
