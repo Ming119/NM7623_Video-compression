@@ -16,6 +16,7 @@ int main(int argc, char** argv) {
 	parser.parse(argc, argv);
 
 	JPEG jpeg(parser.get("--input"));
+	jpeg.decode();
 
 	// 使用Converter進行解碼
 	// Converter converter(jpeg);

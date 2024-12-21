@@ -22,11 +22,11 @@ public:
 	
 private:
 	//
-	bool getBit();
-    int readBits(int n);
-    uint8 decodeHuffman(const HuffmanTable& table);
-    void readBlock(vector<vector<int>>& block, int& prevDC, 
-                  const HuffmanTable& dcTable, const HuffmanTable& acTable);
+	// bool getBit();
+  //   int readBits(int n);
+  //   uint8 decodeHuffman(const HuffmanTable& table);
+  //   void readBlock(vector<vector<int>>& block, int& prevDC, 
+  //                 const HuffmanTable& dcTable, const HuffmanTable& acTable);
 	//
 
 	
@@ -41,11 +41,11 @@ private:
 	uint16 getSegmentLength();
 	bool seekToNextMarker();
 	
-	void handleDQT();
-	void handleSOF0();
-	void handleDHT();
-	void handleSOS();
-	void readMCUs();
+	void decodeDQT();
+	void decodeSOF0();
+	void decodeDHT();
+	void decodeSOS();
+	void decodeMCUs();
 
-	void removeStuffBytes();
+	// void decodeHuffmanTable(HuffmanTable& table);
 };

@@ -5,16 +5,17 @@
 class Component
 {
 public:
-	Component(uint8 id, uint8 factor, uint8 quantizationTable);
+	Component(const uint8 id, const uint8 factor, const uint8 quantizationTable);
 	~Component() = default;
 
-	uint8 getId() const;
-	uint8 getHorizontalSamplingFactor() const;
-	uint8 getVerticalSamplingFactor() const;
-	uint8 getQuantizationTableId() const;
+	const uint8 getId() const;
+	const uint8 getHorizontalSamplingFactor() const;
+	const uint8 getVerticalSamplingFactor() const;
+	const uint8 getQuantizationTableId() const;
 
 private:
-	uint8 id;
-	uint8 factor;
-	uint8 quantizationTableId;
+	const uint8 id;
+	const uint8 quantizationTableId;
+	uint8 horizontalSamplingFactor;
+	uint8 verticalSamplingFactor;
 };
