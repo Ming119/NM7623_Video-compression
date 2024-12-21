@@ -155,13 +155,13 @@ void JPEG::decodeDQT()
 		uint8 precision = c >> 4;
 		uint8 destination = c & 0x0F;
 
-		for (uint8 i = 0; i < 64; i++, _seeker++) {
+		for (uint8 i = 0; i < 64; i++) {
 			uint16 value = 0;
-			for(uint8 p = 0; p < precision; p++, _seeker++) {
+			for(uint8 p = 0; p <= precision; p++, _seeker++) {
 				uint8 _value = jpegData[_seeker];
 				value = (value << 8) | _value;
 			}
-			quantizationTables[destination].push_back(jpegData[_seeker + 1 + i]);
+			quantizationTables[destination].push_back(value);
 		}
 		
 		#ifdef DEBUG
@@ -277,15 +277,15 @@ void JPEG::decodeSOS()
 	#endif
 	
 	frame->setScan(new Scan(numComponents, componentIdToTableId, spectralStart, spectralEnd, successiveApproximation));
-	seeker += length;
+	seeker += length + 1;
 }
 
 void JPEG::decodeScanData()
 {
 	uint8 maxHSF = frame->getMaxHorizontalSamplingFactor();
 	uint8 maxVSF = frame->getMaxVerticalSamplingFactor();
-	uint16 w = frame->getWidth() - 1 / (8 * maxHSF) + 1;
-	uint16 h = frame->getHeight() - 1 / (8 * maxVSF) + 1;
+	uint16 w = (frame->getWidth() - 1) / (8 * maxHSF) + 1;
+	uint16 h = (frame->getHeight() - 1) / (8 * maxVSF) + 1;
 
 	this->bmpImage = BMP_Create(frame->getWidth(), frame->getHeight(), 24);
 
@@ -302,8 +302,11 @@ void JPEG::decodeScanData()
 					BMP_SetPixelRGB(bmpImage, x, y, rgb[rgby][rgbx].R, rgb[rgby][rgbx].G, rgb[rgby][rgbx].B);
 				}
 			}
+			delete[] rgb;
 		}
 	}
+
+	BMP_WriteFile(bmpImage, "output.bmp");
 }
 
 MCU JPEG::readMCU()
@@ -316,12 +319,23 @@ MCU JPEG::readMCU()
 			for (uint8 w = 0; w < component.getHorizontalSamplingFactor(); w++) {
 				prevDC[id] = readDC(id) + prevDC[id];
 				mcu.setDC(id, h, w, prevDC[id]);
-				uint32 count = 1;
+				uint8 count = 1;
 				while (count < 64) {
 					acCode ac = readAC(id);
-					if (ac.len == 0) break;
-					mcu.setAC(id, h, w, ac, &count);
-					count++;
+					if (ac.len == 0 && ac.zeros == 16) {
+						for (uint8 i = 0; i < ac.zeros; i++) {
+							mcu.setMCU(id, h, w, count / 8, count % 8, 0);
+							count++;
+						}
+					} else if (ac.len == 0) break;
+					else {
+						for (uint8 i = 0; i < ac.zeros; i++) {
+							mcu.setMCU(id, h, w, count / 8, count % 8, 0);
+							count++;
+						}
+						mcu.setMCU(id, h, w, count / 8, count % 8, ac.value);
+						count++;
+					}
 				}
 				while (count < 64) {
 					mcu.setMCU(id, h, w, count / 8, count % 8, 0);
@@ -368,38 +382,51 @@ acCode JPEG::readAC(uint8 id) {
 		code |= first ? bit : !bit;
 	}
 	code = first ? code : -code;
+
 	return acCode{codeLen, zeroCount, code};
 }
 
 uint8 JPEG::getCodeLen(uint8 tableId)
 {
 	HuffmanTable huffmanTable = frame->getHuffmanTable(tableId);
-	unordered_map<pair<uint8, uint16>, uint8, PairHash> codes = huffmanTable.getCodes();
+	unordered_map<pair<uint8, uint32>, uint8, PairHash> codes = huffmanTable.getCodes();
 
-	uint16 len = 0;
-	for (uint8 count = 1; ; count++) {
-		if (count > 16) throw runtime_error("Huffman decoding not found!");
-		len = (len << 1) | readBit();
-		if (codes.find(make_pair(count, len)) != codes.end())
-			return codes[make_pair(count, len)];
+	uint32 code = 0;
+	for (uint8 count = 1; count <= 16; count++) {
+		code = (code << 1) | readBit();
+
+		auto it = codes.find(make_pair(count, code));
+		if (it != codes.end()) return it->second;
 	};
+
+	#ifdef DEBUG
+		printf("Seeker: 0x%08x\n", seeker);
+		printf("Huffman Table ID: %d\n", tableId);
+		printf("Number of codes: %zu\n", codes.size());
+		for (const auto& [key, value] : codes)
+			printf("(%d, %u): %d\n", key.first, key.second, value);
+	#endif
+
+	throw runtime_error("Huffman decoding not found! TableId: " + to_string(tableId) + 
+                       ", Final code: " + to_string(code));
 }
 
 bool JPEG::readBit()
 {
 	static uint8 buffer;
 	static uint8 count = 0;
-
+	
 	if (count == 0) {
 		buffer = jpegData[seeker++];
+
 		if (buffer == 0xFF) {
 			if (jpegData[seeker] == 0x00) seeker++;
 			else throw runtime_error("Invalid JPEG data");
 		}
 	}
 
-	bool bit = buffer & (1 << (7 - count++));
-	count %= 8;
+	bool bit = buffer & (1 << (7 - count));
+	count = (count == 7) ? 0 : count + 1;
 
 	return bit;
 }

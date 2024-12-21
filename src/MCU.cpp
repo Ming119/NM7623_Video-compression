@@ -7,7 +7,7 @@
 
 using namespace std;
 
-MCU::MCU(const unordered_map<uint8, Component> components)
+MCU::MCU(const map<uint8, Component> components)
 : components(components) {
   maxHSF = 0;
   maxVSF = 0;
@@ -28,25 +28,13 @@ void MCU::setDC(uint8 id, uint8 h, uint8 w, int dcValue)
   setMCU(id, h, w, 0, 0, dcValue);
 }
 
-void MCU::setAC(uint8 id, uint8 h, uint8 w, acCode acValue, uint32* count)
-{
-  for (uint8 i = 0; i < acValue.zeros; i++) {
-    setMCU(id, h, w, *count / 8, *count % 8, 0);
-    (*count)++;
-  }
-  if (acValue.len == 0 && acValue.zeros == 16) return;
-
-  setMCU(id, h, w, *count / 8, *count % 8, acValue.value);
-  (*count)++;
-}
-
 void MCU::decode(const unordered_map<uint8, vector<uint16>> quantizationTables) {
   this->quantify(components, quantizationTables);
   this->zigzag(components);
   this->idct(components);
 }
 
-void MCU::quantify(const unordered_map<uint8, Component> components,
+void MCU::quantify(const map<uint8, Component> components,
                    const unordered_map<uint8, vector<uint16>> quantizationTables) {
   for (const auto& [id, component] : components) {
     vector<uint16> qt = quantizationTables.at(component.getQuantizationTableId());
@@ -58,7 +46,7 @@ void MCU::quantify(const unordered_map<uint8, Component> components,
   }
 }
 
-void MCU::zigzag(const unordered_map<uint8, Component> components) {
+void MCU::zigzag(const map<uint8, Component> components) {
   for (const auto& [id, component] : components) {
     for (uint8 h = 0; h < component.getVerticalSamplingFactor(); h++)
       for (uint8 w = 0; w < component.getHorizontalSamplingFactor(); w++) {
@@ -84,7 +72,7 @@ void MCU::zigzag(const unordered_map<uint8, Component> components) {
   }
 }
 
-void MCU::idct(const unordered_map<uint8, Component> components) {
+void MCU::idct(const map<uint8, Component> components) {
   for (const auto& [id, component] : components) {
     for (uint8 h = 0; h < component.getVerticalSamplingFactor(); h++) {
       for (uint8 w = 0; w < component.getHorizontalSamplingFactor(); w++) {

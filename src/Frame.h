@@ -5,6 +5,7 @@
 #include "Component.h"
 #include "HuffmanTable.h"
 
+#include <map>
 #include <unordered_map>
 
 using namespace std;
@@ -20,7 +21,7 @@ public:
 	const uint16 getWidth() const;
 	const uint8 getNumComponents() const;
 
-	const unordered_map<uint8, Component>& getComponents() const;
+	const map<uint8, Component>& getComponents() const;
 	const Component& getComponent(const uint8 id) const;
 	void addComponent(const Component& component);
 
@@ -40,7 +41,7 @@ private:
 	const uint16 width;
 	const uint8 numComponents;
 
-	unordered_map<uint8, Component> components;
+	map<uint8, Component> components;
 	unordered_map<uint8, HuffmanTable> huffmanTables;
 
 	Scan* scan = nullptr;

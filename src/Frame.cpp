@@ -2,6 +2,7 @@
 #include "utils.h"
 #include "Component.h"
 
+#include <map>
 #include <unordered_map>
 #include <stdexcept>
 
@@ -17,7 +18,7 @@ const uint16 Frame::getHeight() const { return height; }
 const uint16 Frame::getWidth() const { return width; }
 const uint8 Frame::getNumComponents() const { return numComponents; }
 
-const unordered_map<uint8, Component>& Frame::getComponents() const { return components; }
+const map<uint8, Component>& Frame::getComponents() const { return components; }
 const Component& Frame::getComponent(const uint8 id) const { return components.at(id); }
 void Frame::addComponent(const Component&	component) { components.emplace(component.getId(), component); }
 
