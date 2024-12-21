@@ -25,29 +25,29 @@ const unordered_map<uint8, HuffmanTable>& Frame::getHuffmanTables() const { retu
 const HuffmanTable& Frame::getHuffmanTable(const uint8 id) const { return huffmanTables.at(id); }
 void Frame::addHuffmanTable(const HuffmanTable& huffmanTable) { huffmanTables.emplace(huffmanTable.getId(), huffmanTable); }
 
-// const Scan& Frame::getScan() const
-// {
-// 	if (!scan) throw runtime_error("Scan not initialized");
-// 	return *scan;
-// }
+const Scan& Frame::getScan() const
+{
+	if (!scan) throw runtime_error("Scan not initialized");
+	return *scan;
+}
 
-// void Frame::setScan(Scan* newScan)
-// {
-// 	delete scan;
-// 	scan = newScan;
-// }
+void Frame::setScan(Scan* newScan)
+{
+	delete scan;
+	scan = newScan;
+}
 
-// uint8 Frame::getMaxHorizontalSamplingFactor() const {
-// 	uint8 max = 0;
-// 	for (const auto& component : components)
-// 		max = MAX(max, component.second.getHorizontalSamplingFactor());
-// 	return max;
-// }
+const uint8 Frame::getMaxHorizontalSamplingFactor() const {
+	uint8 max = 0;
+	for (const auto& component : components)
+		max = MAX(max, component.second.getHorizontalSamplingFactor());
+	return max;
+}
 
-// uint8 Frame::getMaxVerticalSamplingFactor() const {
-// 	uint8 max = 0;
-// 	for (const auto& component : components)
-// 		max = MAX(max, component.second.getVerticalSamplingFactor());
-// 	return max;
-// }
+const uint8 Frame::getMaxVerticalSamplingFactor() const {
+	uint8 max = 0;
+	for (const auto& component : components)
+		max = MAX(max, component.second.getVerticalSamplingFactor());
+	return max;
+}
 

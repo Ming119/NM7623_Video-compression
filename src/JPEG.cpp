@@ -6,12 +6,19 @@
 
 JPEG::JPEG(const string& filename)
 {
-  ifstream image(filename, ios::binary);
-  if (!image) throw runtime_error("Failed to open: " + filename);
+  ifstream img(filename, ios::binary);
+  if (!img) throw runtime_error("Failed to open: " + filename);
 
   jpegData.clear();
-  jpegData.assign(istreambuf_iterator<char>(image), istreambuf_iterator<char>());
-  image.close();
+  jpegData.assign(istreambuf_iterator<char>(img), istreambuf_iterator<char>());
+  img.close();
+
+	init_cos_cache();
+}
+
+void JPEG::writeOutput(const string& filename)
+{
+	BMP_WriteFile(this->bmpImage, filename.c_str());
 }
 
 void JPEG::decode()
@@ -91,6 +98,14 @@ void JPEG::decode()
 					printf("SOS\n");
 				#endif
 				decodeSOS();
+				decodeScanData();
+				break;
+
+			case JPEGMarker::COM:
+				#ifdef DEBUG
+					printf("COM\n");
+				#endif
+				seeker += getSegmentLength();
 				break;
 
 			default:
@@ -136,18 +151,27 @@ void JPEG::decodeDQT()
 	
 	uint32 _seeker = seeker + 3;
 	while (_seeker < seeker + length) {
-		uint8 destination = jpegData[_seeker];
-		quantizationTables[destination] = vector<uint8>(jpegData.begin() + _seeker + 1, jpegData.begin() + _seeker + 65);
+		uint8 c = jpegData[_seeker++];
+		uint8 precision = c >> 4;
+		uint8 destination = c & 0x0F;
+
+		for (uint8 i = 0; i < 64; i++, _seeker++) {
+			uint16 value = 0;
+			for(uint8 p = 0; p < precision; p++, _seeker++) {
+				uint8 _value = jpegData[_seeker];
+				value = (value << 8) | _value;
+			}
+			quantizationTables[destination].push_back(jpegData[_seeker + 1 + i]);
+		}
 		
 		#ifdef DEBUG
+			printf("- Precision: 0x%02x\n", precision);
 			printf("- Destination: 0x%02x\n", destination);
 			for (uint8 i = 0; i < 64; i++) {
-				printf("-- %02x ", quantizationTables[destination][i]);
+				printf("0x%04x ", quantizationTables[destination][i]);
 				if (i % 8 == 7) printf("\n");
 			}
 		#endif
-
-		_seeker += 65;
 	}
 
 	this->seeker += length;
@@ -201,15 +225,16 @@ void JPEG::decodeDHT()
 	while (_seeker < seeker + length) {
 		uint8 id = jpegData[_seeker];
 		vector<uint8> lengths(jpegData.begin() + _seeker + 1, jpegData.begin() + _seeker + 17);
-		vector<uint8> values(jpegData.begin() + _seeker + 17, jpegData.begin() + _seeker + 17 + accumulate(lengths.begin(), lengths.end(), 0));
+		uint16 values_length = accumulate(lengths.begin(), lengths.end(), 0);
+		vector<uint8> values(jpegData.begin() + _seeker + 17, jpegData.begin() + _seeker + 17 + values_length);
 		
 		#ifdef DEBUG
 			printf("- Id: 0x%02x\n", id);
-			printf("- Lengths size: %ld\n", lengths.size());
+			printf("- Lengths size: %ld, total: %u\n", lengths.size(), values_length);
 			printf("- Values size: %ld\n", values.size());
 		#endif
 
-		frame->addHuffmanTable(HuffmanTable(id, lengths, values));
+		frame->addHuffmanTable(HuffmanTable(id, values_length, lengths, values));
 		_seeker += 17 + values.size();
 	}
 
@@ -250,16 +275,131 @@ void JPEG::decodeSOS()
 		printf("- Spectral End: 0x%02x\n", spectralEnd);
 		printf("- Successive Approximation: 0x%02x\n", successiveApproximation);
 	#endif
-
+	
+	frame->setScan(new Scan(numComponents, componentIdToTableId, spectralStart, spectralEnd, successiveApproximation));
 	seeker += length;
-	vector<uint8> scanData;
-	while (seeker < jpegData.size()) {
-		if (jpegData[seeker] == 0xFF) {
-			if (jpegData[seeker + 1] != 0x00 && (jpegData[seeker + 1] < 0xD0 || jpegData[seeker + 1] > 0xD7)) break;
+}
+
+void JPEG::decodeScanData()
+{
+	uint8 maxHSF = frame->getMaxHorizontalSamplingFactor();
+	uint8 maxVSF = frame->getMaxVerticalSamplingFactor();
+	uint16 w = frame->getWidth() - 1 / (8 * maxHSF) + 1;
+	uint16 h = frame->getHeight() - 1 / (8 * maxVSF) + 1;
+
+	this->bmpImage = BMP_Create(frame->getWidth(), frame->getHeight(), 24);
+
+	for (int i = 0; i < h; i++) {
+		for (int j = 0; j < w; j++) {
+			MCU mcu = readMCU();
+			mcu.decode(quantizationTables);
+
+			RGB **rgb = mcu.toRGB();
+			for (int y = i * 8 * maxVSF; y < (i + 1) * 8 * maxVSF; y++) {
+				for (int x = j * 8 * maxHSF; x < (j + 1) * 8 * maxHSF; x++) {
+					uint32 rgby = y - i * 8 * maxVSF;
+					uint32 rgbx = x - j * 8 * maxHSF;
+					BMP_SetPixelRGB(bmpImage, x, y, rgb[rgby][rgbx].R, rgb[rgby][rgbx].G, rgb[rgby][rgbx].B);
+				}
+			}
 		}
-		scanData.push_back(jpegData[seeker]);
-		seeker++;
+	}
+}
+
+MCU JPEG::readMCU()
+{
+	static int prevDC[4] = {0, 0, 0, 0};
+	MCU mcu = MCU(frame->getComponents());
+
+	for (auto& [id, component] : frame->getComponents()) {
+		for (uint8 h = 0; h < component.getVerticalSamplingFactor(); h++) {
+			for (uint8 w = 0; w < component.getHorizontalSamplingFactor(); w++) {
+				prevDC[id] = readDC(id) + prevDC[id];
+				mcu.setDC(id, h, w, prevDC[id]);
+				uint32 count = 1;
+				while (count < 64) {
+					acCode ac = readAC(id);
+					if (ac.len == 0) break;
+					mcu.setAC(id, h, w, ac, &count);
+					count++;
+				}
+				while (count < 64) {
+					mcu.setMCU(id, h, w, count / 8, count % 8, 0);
+					count++;
+				}
+			}
+		}
 	}
 
-	// frame->setScan(new Scan(numComponents, componentIdToTableId, spectralStart, spectralEnd, successiveApproximation, scanData));
+	return mcu;
+}
+
+int JPEG::readDC(uint8 id)
+{
+	uint8 tableId = 0x00 | frame->getScan().getTableId(id) >> 4;
+	uint8 codeLen = this->getCodeLen(tableId);
+
+	if (codeLen == 0) return 0;
+	uint8 first = readBit();
+	int result = 1;
+	for (uint8 i = 1; i < codeLen; i++) {
+		uint8 bit = readBit();
+		result = (result << 1);
+		result |= first ? bit : !bit;
+	}
+
+	return first ? result : -result;	
+}
+
+acCode JPEG::readAC(uint8 id) {
+	uint8 tableId = 0x10 | frame->getScan().getTableId(id) & 0x0F;
+	uint8 x = this->getCodeLen(tableId);
+	uint8 zeroCount = x >> 4;
+	uint8 codeLen = x & 0x0F;
+
+	if (x == 0) return acCode{0, 0, 0};
+	if (x == 0xF0) return acCode{0, 16, 0};
+
+	uint8 first = readBit();
+	int code = 1;
+	for (uint8 i = 1; i < codeLen; i++) {
+		uint8 bit = readBit();
+		code = (code << 1);
+		code |= first ? bit : !bit;
+	}
+	code = first ? code : -code;
+	return acCode{codeLen, zeroCount, code};
+}
+
+uint8 JPEG::getCodeLen(uint8 tableId)
+{
+	HuffmanTable huffmanTable = frame->getHuffmanTable(tableId);
+	unordered_map<pair<uint8, uint16>, uint8, PairHash> codes = huffmanTable.getCodes();
+
+	uint16 len = 0;
+	for (uint8 count = 1; ; count++) {
+		if (count > 16) throw runtime_error("Huffman decoding not found!");
+		len = (len << 1) | readBit();
+		if (codes.find(make_pair(count, len)) != codes.end())
+			return codes[make_pair(count, len)];
+	};
+}
+
+bool JPEG::readBit()
+{
+	static uint8 buffer;
+	static uint8 count = 0;
+
+	if (count == 0) {
+		buffer = jpegData[seeker++];
+		if (buffer == 0xFF) {
+			if (jpegData[seeker] == 0x00) seeker++;
+			else throw runtime_error("Invalid JPEG data");
+		}
+	}
+
+	bool bit = buffer & (1 << (7 - count++));
+	count %= 8;
+
+	return bit;
 }

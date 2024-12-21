@@ -1,46 +1,38 @@
 #pragma once
 
-#include "Stream.h"
 #include "types.h"
 
 #include <vector>
-#include <memory>
-#include <stdexcept>
+#include <utility>
+#include <unordered_map>
 
 using namespace std;
 
-class HuffmanNode {
-public:
-	HuffmanNode() : value(0), isLeaf(false), left(nullptr), right(nullptr) {}
-	explicit HuffmanNode(uint8 val) : value(val), isLeaf(true), left(nullptr), right(nullptr) {}
-	~HuffmanNode() {
-		delete left;
-		delete right;
+struct PairHash {
+	template <class T1, class T2>
+	std::size_t operator() (const std::pair<T1, T2>& pair) const {
+			return std::hash<T1>()(pair.first) ^ (std::hash<T2>()(pair.second) << 1);
 	}
-
-	uint8 value;
-	bool isLeaf;
-	HuffmanNode* left;
-	HuffmanNode* right;
 };
 
 class HuffmanTable
 {
 public:
-	HuffmanTable(uint8, vector<uint8>, vector<uint8>);
+	HuffmanTable(uint8, uint16, vector<uint8>, vector<uint8>);
 	~HuffmanTable() = default;
 
 	const uint8 getId() const;
 	const vector<uint8>& getLengths() const;
 	const vector<uint8>& getValues() const;
-	uint8 decode(vector<bool>::const_iterator&, const vector<bool>::const_iterator&) const;
+	const unordered_map<pair<uint8, uint16>, uint8, PairHash>& getCodes() const;
 
 private:
 	const uint8 id;
+	const uint16 values_length;
 	const vector<uint8> lengths;
 	const vector<uint8> values;
-	
-	HuffmanNode* root;
 
-	void buildTree(const vector<uint8>&, const vector<uint8>&);
+	unordered_map<pair<uint8, uint16>, uint8, PairHash> codes;
+
+	void build(const uint16, const vector<uint8>&, const vector<uint8>&);
 };

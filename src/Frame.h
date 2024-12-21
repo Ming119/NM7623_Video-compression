@@ -28,11 +28,11 @@ public:
 	const HuffmanTable& getHuffmanTable(const uint8 id) const;
 	void addHuffmanTable(const HuffmanTable& huffmanTable);
 
-	// const Scan& getScan() const;
-	// void setScan(Scan* scan);
+	const Scan& getScan() const;
+	void setScan(Scan* scan);
 
-	// uint8 getMaxHorizontalSamplingFactor() const;
-	// uint8 getMaxVerticalSamplingFactor() const;
+	const uint8 getMaxHorizontalSamplingFactor() const;
+	const uint8 getMaxVerticalSamplingFactor() const;
 
 private:
 	const uint8 precision;
@@ -43,5 +43,5 @@ private:
 	unordered_map<uint8, Component> components;
 	unordered_map<uint8, HuffmanTable> huffmanTables;
 
-	// Scan* scan = nullptr;
+	Scan* scan = nullptr;
 };

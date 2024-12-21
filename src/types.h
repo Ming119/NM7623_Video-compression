@@ -1,9 +1,15 @@
 #pragma once
 
+#include <cmath>
+
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+
 typedef unsigned char      uint8;
 typedef unsigned short     uint16;
 typedef unsigned int       uint32;
 typedef unsigned long long uint64;
+
+typedef double BLOCK[8][8];
 
 enum JPEGMarker {
 	SOF0 = 0xC0,
@@ -16,4 +22,21 @@ enum JPEGMarker {
 	SOS  = 0xDA,
 	DQT  = 0xDB,
 	APP0 = 0xE0,
+	COM  = 0xFE
 };
+
+struct RGB {
+	uint8 R;
+	uint8 G;
+	uint8 B;
+};
+
+struct acCode {
+	uint8 len;
+	uint8 zeros;
+	int value;
+};
+
+extern double cos_cache[200];
+
+void init_cos_cache();
