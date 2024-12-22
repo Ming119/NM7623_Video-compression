@@ -2,6 +2,7 @@
 #include <fstream>
 #include <vector>
 #include <stdexcept>
+#include <chrono>
 
 #include "ArgParser.h"
 #include "JPEG.h"
@@ -9,6 +10,8 @@
 using namespace std;
 
 int main(int argc, char** argv) {
+	auto start = chrono::high_resolution_clock::now();
+
 	ArgParser parser = ArgParser("JPEG Decoder");
 	parser.add({ "-i", "--input", "Input file", "", true });
 	parser.add({ "-o", "--output", "Output file", "output.bmp"});
@@ -19,11 +22,10 @@ int main(int argc, char** argv) {
 	jpeg.decode();
 	jpeg.writeOutput(parser.get("--output"));
 
-	// 使用Converter進行解碼
-	// Converter converter(jpeg);
-	// converter.huffmanConverter();
-	// converter.saveToFile(parser.get("--output"));
+	auto end = chrono::high_resolution_clock::now();
 
-	// cout << "Decoding completed. Output saved to: " << parser.get("--output") << "\n";
+	auto time_taken = chrono::duration_cast<chrono::milliseconds>(end - start).count() / 1000.0;
+	printf("Image decoded in %f seconds\n", time_taken);
+
 	return 0;
 }
